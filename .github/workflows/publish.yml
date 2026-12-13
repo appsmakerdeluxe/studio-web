@@ -1,0 +1,62 @@
+name: Publish studio catalogue
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: studio-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Fetch public catalogue source
+        uses: actions/checkout@v4
+        with:
+          repository: appsmakerdeluxe/appsmakerdeluxe.github.io
+          ref: main
+          persist-credentials: false
+      - name: Prepare the domain copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p website
+          cp -a docs/. website/
+          git rev-parse HEAD > website/source-revision.txt
+          rm -rf website/app-metrics
+          mkdir -p website/app-metrics
+          cat > website/app-metrics/index.html <<'HTML'
+          <!doctype html><html lang="de"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=https://appsmakerdeluxe.github.io/app-metrics/"><title>App-Metriken</title><p><a href="https://appsmakerdeluxe.github.io/app-metrics/">App-Metriken und Anmeldung öffnen</a></p></html>
+          HTML
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path('website')
+          entry = root / 'index.html'
+          html = entry.read_text()
+          html = re.sub(r'(<link rel="canonical" href=")https://appsmakerdeluxe\.github\.io/(")', r'\1https://appsmakerdeluxe.com/\2', html, count=1)
+          html = re.sub(r'(<link rel="(?:shortcut icon|icon|apple-touch-icon)" href=")https://appsmakerdeluxe\.github\.io/(favicon\.png")', r'\1/\2', html)
+          entry.write_text(html)
+          (root / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://appsmakerdeluxe.com/</loc></url></urlset>')
+          robots = root / 'robots.txt'
+          robots.write_text(robots.read_text().replace('https://appsmakerdeluxe.github.io/sitemap.xml', 'https://appsmakerdeluxe.com/sitemap.xml'))
+          assert (root / 'favicon.png').stat().st_size > 0
+          assert (root / 'app-ads.txt').read_bytes() == Path('docs/app-ads.txt').read_bytes()
+          assert 'https://appsmakerdeluxe.com/' in entry.read_text()
+          PY
+      - name: Package website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website
+      - name: Deploy catalogue
+        id: deploy
+        uses: actions/deploy-pages@v4 
