@@ -68,7 +68,10 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3 4 5 6 7 8; do
             if count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT_NAME" --jq '[.artifacts[] | select(.expired == false)] | length')" && [[ "$count" == "1" ]]; then
-              echo "Pages artifact is visible: $ARTIFACT_NAME"
+              echo "Pages artifact is visible in the REST API: $ARTIFACT_NAME"
+              # Pages uses a separate artifact lookup that can lag behind the REST API.
+              # Give it time to catch up before creating a deployment.
+              sleep 60
               exit 0
             fi
             if [[ "$attempt" != "8" ]]; then sleep 3; fi
