@@ -46,6 +46,10 @@ jobs:
           html = entry.read_text()
           html = re.sub(r'(<link rel="canonical" href=")https://appsmakerdeluxe\.github\.io/(")', r'\1https://appsmakerdeluxe.com/\2', html, count=1)
           html = re.sub(r'(<link rel="(?:shortcut icon|icon|apple-touch-icon)" href=")https://appsmakerdeluxe\.github\.io/(favicon\.png")', r'\1/\2', html)
+          # Keep the seasonal artwork and controls, changing only the .com Christmas palette.
+          christmas_red = '''<style id="studio-christmas-red">html[data-season="christmas"]{--season-night:#211014;--season-center:#4b1823;--season-accent:#ff9daa;--season-highlight:#ffe0e4;--season-dark-accent:#8c2639;--season-secondary:#e4b46e}</style>'''
+          assert html.count('</head>') == 1
+          html = html.replace('</head>', christmas_red + '</head>', 1)
           entry.write_text(html)
           (root / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://appsmakerdeluxe.com/</loc></url></urlset>')
           robots = root / 'robots.txt'
